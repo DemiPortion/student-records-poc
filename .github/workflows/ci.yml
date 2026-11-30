@@ -45,3 +45,18 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    needs: build-push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Swarm
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          HOST: ${{ secrets.MANAGER_HOST }}
+        run: |
+          install -m 600 /dev/null key.pem
+          echo "$SSH_KEY" > key.pem
+          ssh -i key.pem -o StrictHostKeyChecking=no ubuntu@$HOST \
+            "sudo docker service update --update-parallelism 1 --update-delay 10s --image ghcr.io/demiportion/student-records:${{ github.sha }} app"
